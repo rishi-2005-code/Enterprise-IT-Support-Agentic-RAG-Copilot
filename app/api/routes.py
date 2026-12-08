@@ -6,7 +6,7 @@ from app.rag.workflow import ask
 from app.rag.vectorstore import add_documents 
 from app.services.ingestion import load_file, chunk_documents, SUPPORTED
 from app.services.audit import write_audit
-from app.services.uploads import valid_admin_key, save_upload
+from app.services.uploads import valid_admin_key, save_upload, source_name
 
 router = APIRouter(prefix="/api")
 settings = get_settings()
@@ -42,16 +42,19 @@ def chat(payload: ChatRequest):
 
 @router.post("/ingest")
 async def ingest(file: UploadFile = File(...), x_admin_key: str = Header(default="")):
-    if not valid_admin_key(settings.admin_api_key, x_admin_key):
-        raise HTTPException(status_code=401, detail="Invalid admin key")
-    suffix = Path(file.filename or "").suffix.lower()
-    if suffix not in SUPPORTED:
-        raise HTTPException(status_code=400, detail=f"Supported: {', '.join(sorted(SUPPORTED))}")
-    upload_dir = Path(settings.upload_dir)
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    original = Path((file.filename or "").replace("\\", "/")).name
     dest = None
     try:
+        if not valid_admin_key(settings.admin_api_key, x_admin_key):
+            raise HTTPException(status_code=401, detail="Invalid admin key")
+        try:
+            original = source_name(file.filename)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        suffix = Path(original).suffix.lower()
+        if suffix not in SUPPORTED:
+            raise HTTPException(status_code=400, detail=f"Supported: {', '.join(sorted(SUPPORTED))}")
+        upload_dir = Path(settings.upload_dir)
+        upload_dir.mkdir(parents=True, exist_ok=True)
         try:
             dest = await save_upload(file, upload_dir, suffix)
         except ValueError as exc:
@@ -66,6 +69,8 @@ async def ingest(file: UploadFile = File(...), x_admin_key: str = Header(default
         ids = add_documents(chunks)
         return {"message":"Document indexed","file":original,"chunks":len(chunks),"ids_created":len(ids)}
     finally:
-        if dest is not None:
-            dest.unlink(missing_ok=True)
-        await file.close()
+        try:
+            if dest is not None:
+                dest.unlink(missing_ok=True)
+        finally:
+            await file.close()
