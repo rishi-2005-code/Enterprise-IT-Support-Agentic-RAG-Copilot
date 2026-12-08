@@ -1,5 +1,6 @@
 """Non-destructive index provisioning; never delete an existing knowledge base."""
 import time
+import math
 
 def field(obj, name, default=None):
     if isinstance(obj, dict):
@@ -8,6 +9,10 @@ def field(obj, name, default=None):
 
 def ensure_compatible_index(client, name, dimension, spec_factory, *,
                             timeout=60, clock=time.monotonic, sleep=time.sleep):
+    if type(dimension) is not int or dimension <= 0:
+        raise ValueError("Embedding dimension must be a positive integer")
+    if type(timeout) not in (int,float) or not 0 < timeout <= 600 or not math.isfinite(timeout):
+        raise ValueError("Readiness timeout must be between 0 and 600 seconds")
     names = [field(x, "name") for x in client.list_indexes()]
     if name not in names:
         client.create_index(name=name, dimension=dimension, metric="cosine",
@@ -25,7 +30,7 @@ def ensure_compatible_index(client, name, dimension, spec_factory, *,
             )
         if metric is not None and metric != "cosine":
             raise RuntimeError("Existing index metric is incompatible; choose a new index.")
-        if actual == dimension and field(field(info, "status"), "ready", False):
+        if actual == dimension and metric == "cosine" and field(field(info, "status"), "ready", False) is True:
             return
         remaining = deadline - clock()
         if remaining <= 0:

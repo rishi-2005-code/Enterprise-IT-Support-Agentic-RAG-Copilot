@@ -35,3 +35,18 @@ class IndexPolicyTests(unittest.TestCase):
             ensure_compatible_index(client,"kb",1536,lambda:None,timeout=2,
                 clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s))
         self.assertEqual(now[0],2)
+    def test_missing_metric_or_string_ready_does_not_pass(self):
+        for info in ({"dimension":1536,"status":{"ready":True}},
+                     {"dimension":1536,"metric":"cosine","status":{"ready":"false"}}):
+            client=Client()
+            client.describe_index=lambda _:info
+            now=[0]
+            with self.assertRaises(TimeoutError):
+                ensure_compatible_index(client,"kb",1536,lambda:None,timeout=1,
+                    clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s))
+    def test_invalid_configuration_never_creates_index(self):
+        client=Client(exists=False)
+        for dimension,timeout in ((0,1),(True,1),(1536,0),(1536,float("nan"))):
+            with self.assertRaises(ValueError):
+                ensure_compatible_index(client,"kb",dimension,lambda:None,timeout=timeout)
+        self.assertEqual(client.created,[])
