@@ -1,5 +1,6 @@
 """Bound and isolate administrator document uploads before indexing."""
 import hmac
+import re
 import unicodedata
 from pathlib import Path
 import tempfile
@@ -7,7 +8,8 @@ import tempfile
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 def valid_admin_key(expected, supplied):
-    return bool(expected and expected != "change-me" and supplied and
+    return bool(isinstance(expected,str) and isinstance(supplied,str) and
+                expected and expected != "change-me" and supplied and
                 hmac.compare_digest(expected.encode("utf-8"), supplied.encode("utf-8")))
 
 def source_name(filename):
@@ -21,6 +23,10 @@ def source_name(filename):
     return name
 
 async def save_upload(upload, directory, suffix, limit=MAX_UPLOAD_BYTES):
+    if type(limit) is not int or not 0<limit<=MAX_UPLOAD_BYTES:
+        raise ValueError("Invalid upload size limit")
+    if not isinstance(suffix,str) or not re.fullmatch(r"\.[a-zA-Z0-9]{1,12}",suffix):
+        raise ValueError("Invalid upload suffix")
     size = 0
     path = None
     try:
@@ -28,6 +34,8 @@ async def save_upload(upload, directory, suffix, limit=MAX_UPLOAD_BYTES):
             path = Path(out.name)
             while True:
                 block = await upload.read(64 * 1024)
+                if not isinstance(block,bytes):
+                    raise ValueError("Invalid upload stream")
                 if not block:
                     break
                 size += len(block)
