@@ -545,3 +545,7 @@ Uploads a document and adds its chunks to Pinecone.
 ## Repository Credits
 Maintained by Risheet Nath Jha.
 Based on https://github.com/Aarshpatel12/Enterprise-IT-Support-Agentic-RAG-Copilot
+
+### Local audit summary
+
+Run `python -m app.services.audit /path/to/audit.db` to report total queries and counts by retrieval source. The tool opens an existing SQLite database read-only and excludes question text and traces. It does not change audit retention or expose an HTTP endpoint.

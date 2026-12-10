@@ -29,3 +29,18 @@ class AuditTests(unittest.TestCase):
                 con.execute("SELECT 1")
             with sqlite3.connect(target) as check:
                 self.assertEqual(check.execute("SELECT count(*) FROM query_audit").fetchone()[0],0)
+
+    def test_summary_read_only_and_aggregate(self):
+        with tempfile.TemporaryDirectory() as d:
+            target=Path(d)/"audit ? data.db"
+            with patch.object(audit,"_path",return_value=target):
+                audit.write_audit("private question","kb",["private trace"])
+                audit.write_audit("other","kb",[])
+                audit.write_audit("different","fallback",[])
+            before=target.read_bytes()
+            self.assertEqual(audit.summarize(target),{"total_queries":3,"sources":{"fallback":1,"kb":2}})
+            self.assertEqual(target.read_bytes(),before)
+            missing=Path(d)/"absent.db"
+            with self.assertRaises(sqlite3.Error):
+                audit.summarize(missing)
+            self.assertFalse(missing.exists())
