@@ -1,0 +1,7 @@
+case_id,query,expected_route,private_only
+vpn,"How do I configure the company VPN?",private,true
+mfa,"What is our internal MFA reset policy?",private,true
+vendor_status,"Where can I verify the current public vendor service status?",public,false
+unknown,"What is the confidential payroll credential?",abstain,true
+unsupported,"Can you grant me administrator access automatically?",abstain,true
+policy,"What is the approved laptop software policy?",private,true
